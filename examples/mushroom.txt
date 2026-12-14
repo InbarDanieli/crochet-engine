@@ -1,0 +1,51 @@
+Toadstool Mushroom Amigurumi
+
+Materials:
+- Worsted weight yarn in red and cream
+- 3.5 mm hook, fiberfill
+
+Abbreviations:
+MR = magic ring
+sc = single crochet
+inc = 2 sc in the same stitch
+dec = invisible decrease
+BLO = back loop only
+
+Colors: A = red, B = cream
+
+Cap:
+Position: 0, 0, 10
+Rotate: 180, 0, 0
+With A:
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc in each st around (12)
+Rnd 3: *sc, inc* x 6 (18)
+Rnd 4: sc around (18)
+Rnd 5: *sc 2, inc* x 6 (24)
+Rnd 6: sc around (24)
+Rnd 7: *sc 3, inc* x 6 (30)
+Rnd 8: *sc 4, inc* x 6 (36)
+Rnd 9: *sc 5, inc* x 6 (42)
+Rnd 10: *sc 6, inc* x 6 (48)
+Rnds 11-13: sc around (48)
+Change to B.
+Rnd 14 (BLO): *sc 6, dec* x 6 (42)
+Rnd 15: *sc 5, dec* x 6 (36)
+Rnd 16: *sc 4, dec* x 6 (30)
+Rnd 17: *sc 3, dec* x 6 (24)
+Rnd 18: *sc 2, dec* x 6 (18)
+Stuff the cap lightly.
+Rnd 19: *sc, dec* x 6 (12)
+Rnd 20: dec x 6 (6)
+Fasten off and weave in ends.
+
+Stem:
+Position: 0, 0, 0
+With B:
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x 6 (12)
+Rnd 3: *sc, inc* x 6 (18)
+Rnd 4: BLO sc around (18)
+Rnds 5-12: sc around (18)
+Stuff the stem.
+Fasten off, leaving a long tail for sewing.

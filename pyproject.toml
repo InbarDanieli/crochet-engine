@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crochet-engine"
+version = "0.1.0"
+description = "Parse crochet patterns, simulate the fabric in 3D, render it, and score how well a pattern matches a target shape or image."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.21", "pillow>=9.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+crochet = "crochet_engine.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["crochet_engine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

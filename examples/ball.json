@@ -1,0 +1,25 @@
+{
+  "name": "Ball (JSON IR)",
+  "colors": {"A": "#3b6fc4"},
+  "parts": [
+    {
+      "name": "ball",
+      "mode": "round",
+      "stuffed": true,
+      "rows": [
+        {"label": "R1", "ops": [{"op": "ring", "stitch": "sc", "n": 6}], "expected": 6},
+        {"label": "R2", "ops": [{"op": "repeat", "times": 6, "ops": ["inc"]}], "expected": 12},
+        {"label": "R3", "ops": [{"op": "repeat", "times": 6, "ops": ["sc", "inc"]}], "expected": 18},
+        {"label": "R4", "ops": [{"op": "repeat", "times": "fill", "ops": [{"sc": 2}, "inc"]}], "expected": 24},
+        {"label": "R5", "ops": ["(sc 3, inc) x6"], "expected": 30},
+        {"label": "R6", "ops": ["(sc 4, inc) x6"], "expected": 36},
+        "Rnd 7-12: sc around (36)",
+        {"label": "R13", "ops": [{"op": "repeat", "times": 6, "ops": [{"sc": 4}, "dec"]}], "expected": 30},
+        {"label": "R14", "ops": [{"op": "repeat", "times": 6, "ops": [{"sc": 3}, "dec"]}], "expected": 24},
+        {"label": "R15", "ops": [{"op": "repeat", "times": 6, "ops": [{"sc": 2}, "dec"]}], "expected": 18},
+        {"label": "R16", "ops": [{"op": "repeat", "times": 6, "ops": ["sc", "dec"]}], "expected": 12},
+        {"label": "R17", "ops": [{"dec": 6}], "expected": 6}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+Title: Oval base (worked around both sides of a chain)
+Colors: A = sage
+
+Ch 11.
+Rnd 1: sc in 2nd ch from hook, sc in next 8 ch, 3 sc in last ch, working on the other side of the chain, sc in next 8 ch, 2 sc in last ch (22)
+Rnd 2: inc, sc in next 8 st, inc x3, sc in next 8 st, inc x2 (28)
+Rnd 3: sc, inc, sc in next 8 st, (sc, inc) x3, sc in next 8 st, (sc, inc) x2 (34)
+Rnd 4: BLO sc around (34)
+Rnds 5-9: sc around (34)
+Fasten off.

@@ -1,0 +1,8 @@
+Title: Triangle shawl corner (rows with increases at both ends)
+Colors: A = purple
+
+Ch 2.
+Row 1: 2 sc in 2nd ch from hook, ch 1, turn (2)
+Row 2: 2 sc in first st, sc across to last st, 2 sc in last st, ch 1, turn (4)
+Rows 3-12: 2 sc in first st, sc across to last st, 2 sc in last st, ch 1, turn
+Fasten off.

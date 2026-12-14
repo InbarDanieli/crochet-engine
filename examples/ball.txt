@@ -1,0 +1,17 @@
+Title: Simple ball
+Colors: A = red
+
+Rnd 1: 6 sc in magic ring (6)
+Rnd 2: inc x6 (12)
+Rnd 3: (sc, inc) x6 (18)
+Rnd 4: (sc 2, inc) x6 (24)
+Rnd 5: (sc 3, inc) x6 (30)
+Rnd 6: (sc 4, inc) x6 (36)
+Rnds 7-12: sc in each st around (36)
+Rnd 13: (sc 4, dec) x6 (30)
+Rnd 14: (sc 3, dec) x6 (24)
+Rnd 15: (sc 2, dec) x6 (18)
+Stuff firmly.
+Rnd 16: (sc, dec) x6 (12)
+Rnd 17: dec x6 (6)
+Fasten off and close the hole.

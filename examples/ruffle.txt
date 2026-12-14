@@ -1,0 +1,9 @@
+Title: Hyperbolic ruffle (too many increases)
+Colors: A = coral
+
+Rnd 1: 8 sc in magic ring (8)
+Rnd 2: inc around (16)
+Rnd 3: inc around (32)
+Rnd 4: (sc, inc) around (48)
+Rnd 5: (sc, inc) around (72)
+Rnd 6: sc around (72)

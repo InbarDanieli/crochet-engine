@@ -1,0 +1,11 @@
+Title: Striped rectangle (worked in rows)
+Colors: A = navy, B = cream
+
+Ch 21.
+Row 1: sc in 2nd ch from hook and in each ch across, ch 1, turn (20)
+Rows 2-5: sc in each st across, ch 1, turn (20)
+Change to B.
+Rows 6-10: sc across, ch 1, turn (20)
+Change to A.
+Rows 11-15: sc across, ch 1, turn (20)
+Fasten off.

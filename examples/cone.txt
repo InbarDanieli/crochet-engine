@@ -1,0 +1,24 @@
+Title: Cone / gnome hat
+Colors: A = dark green
+
+Rnd 1: 4 sc in MR (4)
+Rnd 2: sc around (4)
+Rnd 3: (sc, inc) x2 (6)
+Rnd 4: sc around (6)
+Rnd 5: (sc 2, inc) x2 (8)
+Rnd 6: sc around (8)
+Rnd 7: (sc 3, inc) x2 (10)
+Rnd 8: (sc 4, inc) x2 (12)
+Rnd 9: sc around (12)
+Rnd 10: (sc 3, inc) x3 (15)
+Rnd 11: sc around (15)
+Rnd 12: (sc 4, inc) x3 (18)
+Rnd 13: sc around (18)
+Rnd 14: (sc 5, inc) x3 (21)
+Rnd 15: (sc 6, inc) x3 (24)
+Rnd 16: sc around (24)
+Rnd 17: (sc 3, inc) x6 (30)
+Rnd 18: sc around (30)
+Rnd 19: (sc 4, inc) x6 (36)
+Rnds 20-21: sc around (36)
+Fasten off.
