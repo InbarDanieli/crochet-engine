@@ -11,6 +11,8 @@ The repo is already a valid Gradio Space:
 
 The Space runs on the free CPU hardware; nothing needs a GPU.
 
+**ZeroGPU Spaces** also work. ZeroGPU refuses to start an app that has no `@spaces.GPU` function, so `app.py` decorates the "compare with an image" handler with it. Building and rendering a model stay on the CPU and use no GPU quota; only image comparisons do (60 s per call at most). The `spaces` package is preinstalled on Hugging Face; locally, or wherever it is missing, the decorator does nothing.
+
 ## 1. Create the Space (by hand, on huggingface.co)
 
 1. Sign in, then go to <https://huggingface.co/new-space>.

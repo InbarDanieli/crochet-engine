@@ -18,6 +18,19 @@ import gradio as gr
 from crochet_engine import build_model, compare_to_image
 from crochet_engine.export import to_glb
 
+# Hugging Face ZeroGPU Spaces refuse to start unless at least one function is
+# decorated with @spaces.GPU.  The engine itself runs on the CPU, so only the
+# image comparison (the heaviest, least frequent action) is decorated; building
+# and rendering stay in the main CPU process and use no GPU quota.  Locally, or
+# when the `spaces` package is missing, the decorator does nothing.
+try:
+    import spaces
+
+    gpu_task = spaces.GPU(duration=60)
+except Exception:  # noqa: BLE001 - package missing or not usable here
+    def gpu_task(fn):
+        return fn
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = {os.path.basename(p)[:-4]: open(p).read()
             for p in sorted(glob.glob(os.path.join(HERE, "examples", "*.txt")))}
@@ -57,6 +70,7 @@ def build(text: str, style: str, size: int):
     return glb_path, sheet, status, json.dumps(rep, indent=2)
 
 
+@gpu_task
 def score(text: str, image):
     if image is None:
         raise gr.Error("Upload a target image.")
