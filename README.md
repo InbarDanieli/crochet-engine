@@ -1,3 +1,16 @@
+---
+title: Crochet Engine
+emoji: 🧶
+colorFrom: pink
+colorTo: yellow
+sdk: gradio
+sdk_version: "6.33.0"
+python_version: "3.11"
+app_file: app.py
+pinned: false
+short_description: Crochet pattern to 3D model, renders and similarity scores
+---
+
 # crochet-engine
 
 A 3D engine that turns crochet instructions into a 3D model, renders it, and scores how well it matches a target. It is built as the baseline checker for an image → crochet-pattern LLM: the model writes a pattern, the engine makes it in 3D, and the render is compared with the original image or a reference pattern.
@@ -15,6 +28,10 @@ pattern text / JSON ──► parser ──► IR ──► stitch graph ──�
 * **Checks patterns.** Every stated stitch count `(18)` is verified. Running out of stitches and stitches left unworked are reported, which works as a "does this pattern even make sense" signal.
 * **Simulates fabric.** Stitch counts produce shape the way they do with real yarn: 6 increases per round lies flat, no increases makes a tube, decreases close it, too many increases ruffles, BLO folds the fabric, and stuffing inflates it.
 * **Scores outputs.** Pattern vs pattern (pose- and scale-invariant 3D + multi-view silhouettes + colour) and pattern vs image (best-view silhouette IoU + colour). Every score is in [0, 1].
+
+## Web demo
+
+`app.py` is a Gradio app. Paste a pattern to check its stitch counts and see an interactive 3D model and renders, or score a pattern against an image. Run it locally with `pip install gradio && python app.py`. It is also the entry point for the Hugging Face Space (the front matter at the top of this README is the Space config); see [docs/HF_SPACE.md](docs/HF_SPACE.md).
 
 ## Install
 

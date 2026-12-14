@@ -51,7 +51,8 @@ def to_glb(mesh: Mesh) -> bytes:
     rot = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)  # z-up -> y-up
     V = (V @ rot.T).astype(np.float32)
     N = (N @ rot.T).astype(np.float32)
-    C = C.astype(np.float32)
+    # glTF vertex colours are linear; our colours are sRGB
+    C = np.where(C <= 0.04045, C / 12.92, ((C + 0.055) / 1.055) ** 2.4).astype(np.float32)
     I = idx.astype(np.uint32).reshape(-1)
     blobs = [V.tobytes(), N.tobytes(), C.tobytes(), I.tobytes()]
     offsets, bin_data = [], b""
