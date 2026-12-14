@@ -1,0 +1,18 @@
+Title: Easter egg (two-colour)
+Colors: A = lavender, B = white
+
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x6 (12)
+Rnd 3: (sc, inc) x6 (18)
+Rnd 4: (sc 2, inc) x6 (24)
+Rnd 5: sc around (24)
+Rnd 6: (sc 3, inc) x6 (30)
+Rnds 7-9: sc around (30)
+Rnd 10: change to B, sc around (30)
+Rnds 11-15: sc around (30)
+Rnd 16: (sc 3, dec) x6 (24)
+Rnd 17: (sc 2, dec) x6 (18)
+Stuff.
+Rnd 18: (sc, dec) x6 (12)
+Rnd 19: dec x6 (6)
+Fasten off, close the hole.

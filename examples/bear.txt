@@ -1,0 +1,64 @@
+Title: Little bear (multi-part, with assembly positions)
+# Position = centre of the piece, in stitch widths (x right, y away from viewer, z up).
+# Rotate = degrees about x, y, z. Each piece is worked "upwards" (+z) from its first round.
+Colors: A = light brown, B = cream, C = dark brown
+
+Head:
+Position: 0, 0, 10.5
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x6 (12)
+Rnd 3: (sc, inc) x6 (18)
+Rnd 4: (sc 2, inc) x6 (24)
+Rnd 5: (sc 3, inc) x6 (30)
+Rnd 6: (sc 4, inc) x6 (36)
+Rnds 7-12: sc around (36)
+Rnd 13: (sc 4, dec) x6 (30)
+Rnd 14: (sc 3, dec) x6 (24)
+Rnd 15: (sc 2, dec) x6 (18)
+Stuff.
+Rnd 16: (sc, dec) x6 (12)
+Rnd 17: dec x6 (6)
+Fasten off.
+
+Body:
+Position: 0, 0, 0
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x6 (12)
+Rnd 3: (sc, inc) x6 (18)
+Rnd 4: (sc 2, inc) x6 (24)
+Rnd 5: (sc 3, inc) x6 (30)
+Rnds 6-11: sc around (30)
+Rnd 12: (sc 3, dec) x6 (24)
+Rnd 13: sc around (24)
+Rnd 14: (sc 2, dec) x6 (18)
+Stuff.
+Rnd 15: (sc, dec) x6 (12)
+Rnd 16: dec x6 (6)
+Fasten off.
+
+Left ear:
+Position: -4.6, 0.5, 15.6
+Rotate: 0, 150, 0
+With C:
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x6 (12)
+Rnds 3-4: sc around (12)
+Fasten off.
+
+Right ear:
+Position: 4.6, 0.5, 15.6
+Rotate: 0, -150, 0
+With C:
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc x6 (12)
+Rnds 3-4: sc around (12)
+Fasten off.
+
+Snout:
+Position: 0, -6.0, 9.2
+Rotate: -90, 0, 0
+With B:
+Rnd 1: 6 sc in MR (6)
+Rnd 2: (sc, inc) x3 (9)
+Rnd 3: sc around (9)
+Fasten off.

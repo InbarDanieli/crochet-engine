@@ -1,0 +1,8 @@
+Title: Flat circle coaster (double crochet)
+Colors: A = mustard
+
+Rnd 1: Ch 3 (counts as dc), 11 dc in magic ring, join with sl st to top of ch 3 (12)
+Rnd 2: Ch 3, dc in same st, 2 dc in each st around, join (24)
+Rnd 3: Ch 3, *dc in next st, 2 dc in next st; rep from * around, join (36)
+Rnd 4: Ch 3, *dc in next 2 st, 2 dc in next st; rep from * around, join (48)
+Fasten off.

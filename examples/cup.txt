@@ -1,0 +1,13 @@
+Title: Cup (flat base, BLO turn, straight walls)
+Colors: A = light blue, B = white
+
+Rnd 1: 6 sc in magic ring (6)
+Rnd 2: inc x6 (12)
+Rnd 3: (sc, inc) x6 (18)
+Rnd 4: (sc 2, inc) x6 (24)
+Rnd 5: (sc 3, inc) x6 (30)
+Rnd 6 (BLO): sc in each st around (30)
+Rnds 7-14: sc around (30)
+Rnd 15: change to B, sc around (30)
+Rnd 16: sl st in each st around (30)
+Fasten off.
