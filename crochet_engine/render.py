@@ -219,6 +219,26 @@ def rasterize(px, py, pz, faces, width, height, chunk_pixels: int = 3_000_000):
     return fid, b0, b1, zbuf
 
 
+def sample_texture(tex: np.ndarray, uv: np.ndarray) -> np.ndarray:
+    """Bilinear lookup; uv in [0, 1] with v = 1 at the top row of the image.
+    Returns (n, 1) for grayscale or (n, 3) for colour textures."""
+    h, w = tex.shape[:2]
+    x = np.clip(uv[:, 0], 0, 1) * (w - 1)
+    y = (1 - np.clip(uv[:, 1], 0, 1)) * (h - 1)
+    x0 = np.floor(x).astype(int)
+    y0 = np.floor(y).astype(int)
+    x1 = np.minimum(x0 + 1, w - 1)
+    y1 = np.minimum(y0 + 1, h - 1)
+    fx, fy = x - x0, y - y0
+    if tex.ndim == 2:
+        fx, fy = fx, fy
+    else:
+        fx, fy = fx[:, None], fy[:, None]
+    v = (tex[y0, x0] * (1 - fx) * (1 - fy) + tex[y0, x1] * fx * (1 - fy)
+         + tex[y1, x0] * (1 - fx) * fy + tex[y1, x1] * fx * fy)
+    return v[:, None] if tex.ndim == 2 else v
+
+
 def render(mesh: Mesh, view=(30.0, 20.0), size: int = 512, supersample: int = 2,
            background=(1.0, 1.0, 1.0), fov: float = 30.0, center=None, radius=None,
            silhouette_only: bool = False) -> RenderResult:
@@ -275,6 +295,10 @@ def render(mesh: Mesh, view=(30.0, 20.0), size: int = 512, supersample: int = 2,
         shade = 0.22 + 0.62 * kd + 0.2 * fd + 0.1 * sky
         shade *= 0.75 + 0.25 * facing
         col = mesh.face_colors[fid[hit]]
+        if mesh.uvs is not None and mesh.texture is not None:
+            uv = mesh.uvs[fid[hit]]
+            uvp = a * uv[:, 0] + b * uv[:, 1] + c * uv[:, 2]
+            col = col * sample_texture(mesh.texture, uvp)
         img[hit] = np.clip(col * shade[:, None] + 0.06 * spec[:, None], 0, 1)
     elif hit.any():
         img[hit] = 0.0

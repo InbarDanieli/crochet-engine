@@ -24,14 +24,19 @@ class CrochetModel:
 
     # ---- geometry -------------------------------------------------------
     def mesh(self, style: str = "surface") -> Mesh:
-        """style: 'surface' (smooth fabric) or 'yarn' (tube per stitch loop)."""
+        """style: 'stitch' (fabric with a stitch texture: every stitch and row
+        visible and countable), 'yarn' (3D tube loops per stitch) or 'surface'
+        (smooth, untextured; used for shape metrics)."""
         if style not in self._meshes:
             if style == "surface":
                 self._meshes[style] = surface_mesh(self.graph, self.positions)
+            elif style == "stitch":
+                self._meshes[style] = surface_mesh(self.graph, self.positions, shade_jitter=0.0,
+                                                   textured=True)
             elif style == "yarn":
                 self._meshes[style] = yarn_mesh(self.graph, self.positions)
             else:
-                raise ValueError(f"unknown style {style!r} (use 'surface' or 'yarn')")
+                raise ValueError(f"unknown style {style!r} (use 'stitch', 'yarn' or 'surface')")
         return self._meshes[style]
 
     def stitch_positions(self) -> np.ndarray:
@@ -47,11 +52,11 @@ class CrochetModel:
         return {"x": float(ext[0]), "y": float(ext[1]), "z": float(ext[2])}
 
     # ---- rendering ------------------------------------------------------
-    def render(self, view="iso", size: int = 512, style: str = "surface", **kw) -> RenderResult:
+    def render(self, view="iso", size: int = 512, style: str = "stitch", **kw) -> RenderResult:
         return render(self.mesh(style), view, size=size, **kw)
 
     def render_sheet(self, views=("front", "right", "top", "iso"), size: int = 320,
-                     style: str = "surface", cols: Optional[int] = None):
+                     style: str = "stitch", cols: Optional[int] = None):
         mesh = self.mesh(style)
         lo, hi = mesh.bounds()
         center = (lo + hi) / 2

@@ -27,6 +27,7 @@ pattern text / JSON ──► parser ──► IR ──► stitch graph ──�
 * **Reads real patterns.** Amigurumi rounds, flat rows, ovals worked around a chain, joined dc rounds, BLO/FLO, colour changes, multiple parts with `(make 2)`, and Materials/Abbreviations sections (skipped). See [docs/PATTERN_FORMAT.md](docs/PATTERN_FORMAT.md).
 * **Checks patterns.** Every stated stitch count `(18)` is verified. Running out of stitches and stitches left unworked are reported, which works as a "does this pattern even make sense" signal.
 * **Simulates fabric.** Stitch counts produce shape the way they do with real yarn: 6 increases per round lies flat, no increases makes a tube, decreases close it, too many increases ruffles, BLO folds the fabric, and stuffing inflates it.
+* **Shows countable stitches.** The default `stitch` style puts a crochet stitch texture on every stitch of the 3D model: the V of each stitch and a groove along each row. You can count stitches and rows in renders, in the interactive viewer and in exported GLB/OBJ files. `yarn` builds real 3D loops per stitch, and `surface` is plain (it is used for the shape metrics).
 * **Scores outputs.** Pattern vs pattern (pose- and scale-invariant 3D + multi-view silhouettes + colour) and pattern vs image (best-view silhouette IoU + colour). Every score is in [0, 1].
 
 ## Web demo
@@ -45,8 +46,8 @@ pip install -e .[test]      # + pytest
 ```bash
 crochet validate examples/ball.txt                 # stitch counts and structure, exit 1 on errors
 crochet render examples/bear.txt -o bear.png       # 4-view contact sheet
-crochet render examples/cup.txt -o cup.png --views iso --style yarn --size 768
-crochet export examples/mushroom.txt -o mushroom.glb    # also .obj .ply .html (3D viewer) .json (stitch graph)
+crochet render examples/cup.txt -o cup.png --views iso --size 768        # --style stitch (default) | yarn | surface
+crochet export examples/mushroom.txt -o mushroom.glb    # textured; also .obj (+.mtl/.png) .ply .html (3D viewer) .json (stitch graph)
 crochet compare generated.txt examples/egg.txt     # pattern vs reference pattern
 crochet compare generated.txt --image photo.png --visual side_by_side.png   # pattern vs image
 crochet parse examples/oval.txt                    # see how the text was understood (JSON IR)
@@ -62,9 +63,9 @@ from crochet_engine import build_model, compare_models, compare_to_image, evalua
 model = build_model(open("examples/egg.txt").read())   # text, JSON string, dict, or Pattern
 model.ok, [str(d) for d in model.diagnostics]          # validity
 model.report()                                         # rows, counts, dimensions (in stitch widths)
-model.render("iso", size=512, style="yarn").save("egg.png")
+model.render("iso", size=512).save("egg.png")             # style="stitch" (default), "yarn" or "surface"
 model.render_sheet(["front", "top", (45, 30)]).save("egg_views.png")
-mesh = model.mesh("surface")                           # vertices / faces / face_colors / normals
+mesh = model.mesh("stitch")                            # vertices / faces / face_colors / normals / uvs / texture
 model.stitch_positions()                               # (n, 3) position of every stitch
 
 compare_models(model, build_model(other_text)).to_dict()
@@ -117,7 +118,7 @@ Stitch sizes are in units of one sc width (sc 1.0 × 0.96, hdc 1.3, dc 1.9, tr 2
 
 ## Examples
 
-`examples/` has ball, egg, cup (BLO base), cone, flat dc circle, hyperbolic ruffle, oval basket (worked around a chain), striped scarf (rows), triangle (edge increases), a multi-part bear and a mushroom, and the ball again as JSON IR. Run `python examples/make_gallery.py [surface|yarn]` to regenerate `docs/gallery*.png`.
+`examples/` has ball, egg, cup (BLO base), cone, flat dc circle, hyperbolic ruffle, oval basket (worked around a chain), striped scarf (rows), triangle (edge increases), a multi-part bear and a mushroom, and the ball again as JSON IR. Run `python examples/make_gallery.py [stitch|yarn|surface]` to regenerate the gallery images (`docs/gallery.png` is the stitch style).
 
 ## Limitations / roadmap
 

@@ -84,7 +84,9 @@ with gr.Blocks(title="Crochet Engine") as demo:
             text = gr.Textbox(value=EXAMPLES.get(DEFAULT, ""), lines=22, max_lines=40,
                               label="Pattern")
             with gr.Row():
-                style = gr.Radio(["surface", "yarn"], value="surface", label="Style")
+                style = gr.Radio([("Stitches (textured)", "stitch"), ("Yarn loops (3D)", "yarn"),
+                                  ("Smooth", "surface")], value="stitch", label="Style",
+                                 info="Stitches: every stitch and row is drawn so you can count them")
                 size = gr.Slider(160, 384, value=256, step=32, label="Render size")
             go = gr.Button("Build 3D model", variant="primary")
         with gr.Column(scale=3):

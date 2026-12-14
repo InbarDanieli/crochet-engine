@@ -132,3 +132,26 @@ def test_evaluate_reward(models):
     assert good["valid"] and not bad["valid"]
     assert good["reward"] > bad["reward"] > 0
     assert junk["reward"] == 0.0
+
+
+def test_stitch_texture_on_model_and_exports(models, tmp_path):
+    m = models["cup"]
+    mesh = m.mesh("stitch")
+    assert mesh.uvs is not None and mesh.uvs.shape == (len(mesh.faces), 3, 2)
+    assert mesh.texture is not None and mesh.texture.min() < 0.5 < mesh.texture.max()
+    # the textured render shows stitch detail: more pixel variation than the smooth one
+    tex = m.render("front", size=128, style="stitch")
+    smooth = m.render("front", size=128, style="surface")
+    def detail(r):
+        img = r.image.astype(float).mean(2)
+        both = r.mask[:, 1:] & r.mask[:, :-1]
+        return np.abs(np.diff(img, axis=1))[both].mean()
+    assert detail(tex) > 2 * detail(smooth)
+    glb = to_glb(mesh)
+    jlen = struct.unpack("<I", glb[12:16])[0]
+    gltf = json.loads(glb[20:20 + jlen])
+    assert "TEXCOORD_0" in gltf["meshes"][0]["primitives"][0]["attributes"]
+    assert gltf["images"][0]["mimeType"] == "image/png"
+    export_model(m, str(tmp_path / "cup.obj"))
+    assert (tmp_path / "cup.mtl").exists() and (tmp_path / "cup_stitch.png").exists()
+    assert "mtllib cup.mtl" in (tmp_path / "cup.obj").read_text()

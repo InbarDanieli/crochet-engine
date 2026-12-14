@@ -25,6 +25,8 @@ class Mesh:
     faces: np.ndarray  # (m, 3) int
     face_colors: np.ndarray  # (m, 3) float in [0, 1]
     normals: np.ndarray | None = None  # (n, 3) per-vertex normals
+    uvs: np.ndarray | None = None  # (m, 3, 2) texture coordinates per face corner
+    texture: np.ndarray | None = None  # (h, w) or (h, w, 3) float multiplier in [0, 1]
 
     def compute_normals(self) -> "Mesh":
         self.normals = vertex_normals(self.vertices, self.faces)
@@ -35,15 +37,21 @@ class Mesh:
         meshes = [m for m in meshes if m is not None and len(m.faces)]
         if not meshes:
             return Mesh(np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 3)))
-        vs, fs, cs, ns = [], [], [], []
+        vs, fs, cs, ns, us = [], [], [], [], []
         off = 0
+        any_uv = any(m.uvs is not None for m in meshes)
         for m in meshes:
             vs.append(m.vertices)
             fs.append(m.faces + off)
             cs.append(m.face_colors)
             ns.append(m.normals if m.normals is not None else vertex_normals(m.vertices, m.faces))
+            if any_uv:
+                # faces without a texture sample the tile's bright centre
+                us.append(m.uvs if m.uvs is not None else np.full((len(m.faces), 3, 2), 0.5))
             off += len(m.vertices)
-        return Mesh(np.vstack(vs), np.vstack(fs), np.vstack(cs), np.vstack(ns))
+        tex = next((m.texture for m in meshes if m.texture is not None), None)
+        return Mesh(np.vstack(vs), np.vstack(fs), np.vstack(cs), np.vstack(ns),
+                    uvs=np.vstack(us) if any_uv else None, texture=tex)
 
     def bounds(self) -> tuple[np.ndarray, np.ndarray]:
         return self.vertices.min(0), self.vertices.max(0)
@@ -64,19 +72,24 @@ def vertex_normals(v: np.ndarray, f: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------- surface ----
 
-def part_surface_faces(g: StitchGraph, pg: PartGraph) -> tuple[np.ndarray, np.ndarray]:
+def part_surface_faces(g: StitchGraph, pg: PartGraph, with_uv: bool = False):
     """Triangles (global node ids) covering the fabric of one part.
 
-    Returns (faces, owner) where owner[i] is the stitch whose colour the face takes.
+    Returns (faces, owner) where owner[i] is the stitch whose colour the face
+    takes; with ``with_uv`` also (m, 3, 2) per-corner texture coordinates that
+    map each stitch cell to one stitch tile (v = 0 at the row below, v = 1 at
+    the stitch tops).
     """
     nodes = g.nodes
     faces: list = []
     owner: list = []
+    uvs: list = []
 
-    def add(a, b, c, own):
+    def add(a, b, c, own, uv):
         if a != b and b != c and a != c:
             faces.append((a, b, c))
             owner.append(own)
+            uvs.append(uv)
 
     for ri, row in enumerate(pg.rows):
         pairs = list(zip(row, row[1:]))
@@ -88,36 +101,44 @@ def part_surface_faces(g: StitchGraph, pg: PartGraph) -> tuple[np.ndarray, np.nd
                 continue
             pa, pb = pa_list[-1], pb_list[0]
             if pa == pb:
-                add(a, b, pa, b)
+                add(a, b, pa, b, ((0, 1), (1, 1), (0.5, 0)))
             else:
-                add(a, b, pb, b)
-                add(a, pb, pa, b)
+                add(a, b, pb, b, ((0, 1), (1, 1), (1, 0)))
+                add(a, pb, pa, b, ((0, 1), (1, 0), (0, 0)))
         for s in row:
             ps = nodes[s].parents
             for p1, p2 in zip(ps, ps[1:]):
-                add(s, p2, p1, s)
+                add(s, p2, p1, s, ((0.5, 1), (1, 0), (0, 0)))
     if pg.closer is not None:
         last = pg.rows[-1]
         c = pg.closer
         for a, b in list(zip(last, last[1:])) + [(last[-1], last[0])]:
-            add(c, b, a, a)
+            add(c, b, a, a, ((0.5, 1), (1, 0), (0, 0)))
     if not faces:
-        return np.zeros((0, 3), int), np.zeros(0, int)
+        empty = (np.zeros((0, 3), int), np.zeros(0, int))
+        return empty + (np.zeros((0, 3, 2)),) if with_uv else empty
     F = np.array(faces, dtype=np.int64)
     O = np.array(owner, dtype=np.int64)
+    UV = np.array(uvs, dtype=float)
     # drop duplicate triangles (can happen with degenerate patterns)
     key = np.sort(F, axis=1)
     _, keep = np.unique(key, axis=0, return_index=True)
     keep.sort()
-    return orient_faces(F[keep]), O[keep]
+    F, flipped = orient_faces(F[keep], return_flips=True)
+    UV = UV[keep]
+    UV[flipped] = UV[flipped][:, ::-1]
+    if with_uv:
+        return F, O[keep], UV
+    return F, O[keep]
 
 
-def orient_faces(F: np.ndarray) -> np.ndarray:
+def orient_faces(F: np.ndarray, return_flips: bool = False):
     """Make winding consistent across each connected surface patch (BFS)."""
     F = F.copy()
     m = len(F)
+    flips = np.zeros(m, bool)
     if m == 0:
-        return F
+        return (F, flips) if return_flips else F
     edge_faces: dict = defaultdict(list)
     for i, (a, b, c) in enumerate(F):
         for u, v in ((a, b), (b, c), (c, a)):
@@ -143,16 +164,55 @@ def orient_faces(F: np.ndarray) -> np.ndarray:
                     # consistent neighbour traverses the shared edge as v->u
                     if has_directed(fj, u, v):
                         F[fj] = F[fj][::-1]
+                        flips[fj] = True
                     visited[fj] = True
                     dq.append(fj)
-    return F
+    return (F, flips) if return_flips else F
 
 
-def surface_mesh(g: StitchGraph, pos: np.ndarray, shade_jitter: float = 0.035, seed: int = 0) -> Mesh:
+_STITCH_TEX = None
+
+
+def stitch_texture(size: int = 64) -> np.ndarray:
+    """Procedural single-crochet tile (grayscale multiplier in [0, 1]).
+
+    Two plump yarn legs form a "V" from the bottom centre to the top
+    corners, with dark gaps between stitches and a dark groove along the row
+    line, so individual stitches and rows can be counted on the model."""
+    global _STITCH_TEX
+    if _STITCH_TEX is not None and _STITCH_TEX.shape[0] == size:
+        return _STITCH_TEX
+    v, u = np.mgrid[0:size, 0:size] + 0.5
+    u = u / size
+    v = 1.0 - v / size  # image row 0 is the top of the tile (v = 1)
+
+    def leg(x0, y0, x1, y1, width):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((u - x0) * dx + (v - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        d = np.hypot(u - (x0 + t * dx), v - (y0 + t * dy))
+        prof = np.clip(1 - (d / width) ** 2, 0, 1)
+        return np.sqrt(prof)  # rounded yarn cross-section
+
+    left = leg(0.5, 0.1, 0.22, 0.88, 0.23)
+    right = leg(0.5, 0.1, 0.78, 0.88, 0.23)
+    yarn = np.maximum(left, right)
+    # twist highlights along each leg
+    tw = 0.9 + 0.1 * np.cos(2 * np.pi * (u * 3 + v * 5))
+    tex = 0.5 + 0.5 * yarn * tw
+    groove = np.clip(np.minimum(v, 1 - v) / 0.07, 0, 1)  # row lines
+    tex *= 0.6 + 0.4 * groove
+    _STITCH_TEX = np.clip(tex, 0, 1)
+    return _STITCH_TEX
+
+
+def surface_mesh(g: StitchGraph, pos: np.ndarray, shade_jitter: float = 0.035, seed: int = 0,
+                 textured: bool = False) -> Mesh:
+    """Smooth fabric surface; with ``textured`` every stitch cell carries a
+    stitch texture so stitches and rows can be seen and counted."""
     meshes = []
     rng = np.random.default_rng(seed)
     for pg in g.parts:
-        F, O = part_surface_faces(g, pg)
+        F, O, UV = part_surface_faces(g, pg, with_uv=True)
         if len(F) == 0:
             continue
         ids = np.unique(F)
@@ -164,10 +224,13 @@ def surface_mesh(g: StitchGraph, pos: np.ndarray, shade_jitter: float = 0.035, s
         # gentle per-stitch brightness variation so individual stitches read
         jit = 1.0 + shade_jitter * (rng.random(len(g.nodes)) - 0.5) * 2
         cols = np.clip(cols * jit[O][:, None], 0, 1)
-        m = Mesh(V, Fl, cols)
+        m = Mesh(V, Fl, cols, uvs=UV if textured else None)
         m.compute_normals()
         meshes.append(m)
-    return Mesh.concat(meshes)
+    out = Mesh.concat(meshes)
+    if textured:
+        out.texture = stitch_texture()
+    return out
 
 
 # -------------------------------------------------------------- yarn ----

@@ -121,7 +121,7 @@ def main(argv=None):
     s.add_argument("--views", default="front,right,top,iso",
                    help="comma list of named views (%s) or az:el pairs" % ",".join(NAMED_VIEWS))
     s.add_argument("--size", type=int, default=384)
-    s.add_argument("--style", choices=["surface", "yarn"], default="surface")
+    s.add_argument("--style", choices=["stitch", "yarn", "surface"], default="stitch")
     s.add_argument("--cols", type=int)
     s.add_argument("--sheet", action="store_true", help="contact sheet even for one view")
     s.add_argument("--transparent", action="store_true", help="transparent background (single view)")
@@ -131,7 +131,7 @@ def main(argv=None):
     s = sub.add_parser("export", help="export .glb/.obj/.ply/.html/.json")
     s.add_argument("pattern")
     s.add_argument("-o", "--output", required=True)
-    s.add_argument("--style", choices=["surface", "yarn"], default="surface")
+    s.add_argument("--style", choices=["stitch", "yarn", "surface"], default="stitch")
     s.add_argument("--iterations", type=int)
     s.set_defaults(fn=cmd_export)
 
