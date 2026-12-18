@@ -55,20 +55,41 @@ class Sample:
 # ---------------------------------------------------------------- helpers
 
 
-def _inc(n: int, d: int) -> str:
+def _plain(st: str, k: int) -> str:
+    return st if k == 1 else f"{st} {k}"
+
+
+def _shape(n: int, d: int, op: str, stagger: bool = False, st: str = "sc") -> str:
+    """A round with d evenly spaced shaping stitches (op: 'inc' or 'dec').
+
+    With ``stagger`` the plain stitches of the first repeat are split between
+    the start and the end of the round ("sc 2, inc, (sc 4, inc) x5, sc 2"), so
+    the increases or decreases sit halfway between those of the round before.
+    Alternating plain and staggered rounds keeps circles round instead of
+    hexagonal (the usual "staggered increases" technique).
+    """
+    used = 2 if op == "dec" else 1          # parent stitches one shaping stitch uses
+    k = n // d - used                        # plain stitches in each repeat
+    sh = op if st == "sc" else ("2 hdc in next st" if op == "inc" else "hdc2tog")
+    if k == 0:
+        return f"{op} x{d}" if st == "sc" else (f"2 {st} in each st around" if op == "inc" else f"{sh} x{d}")
+    if not stagger:
+        return f"({_plain(st, k)}, {sh}) x{d}"
+    if k == 1:
+        return f"({sh}, {st}) x{d}"
+    a, b = k // 2, k - k // 2
+    middle = f"{_plain(st, k)}, {sh}" if d == 2 else f"({_plain(st, k)}, {sh}) x{d - 1}"
+    return f"{_plain(st, a)}, {sh}, {middle}, {_plain(st, b)}"
+
+
+def _inc(n: int, d: int, stagger: bool = False) -> str:
     """Round going from n to n + d stitches with d evenly spaced increases."""
-    k = n // d - 1
-    if k == 0:
-        return f"inc x{d}"
-    return f"({'sc' if k == 1 else f'sc {k}'}, inc) x{d}"
+    return _shape(n, d, "inc", stagger)
 
 
-def _dec(n: int, d: int) -> str:
+def _dec(n: int, d: int, stagger: bool = False) -> str:
     """Round going from n to n - d stitches with d evenly spaced decreases."""
-    k = n // d - 2
-    if k == 0:
-        return f"dec x{d}"
-    return f"({'sc' if k == 1 else f'sc {k}'}, dec) x{d}"
+    return _shape(n, d, "dec", stagger)
 
 
 class _Rounds:
@@ -78,6 +99,7 @@ class _Rounds:
         self.word = word
         self.lines: list[str] = []
         self.n = 0  # rounds written so far
+        self.shaped = 0  # shaping rounds written so far (every other one is staggered)
         self._plain: Optional[tuple[int, int, str, int]] = None  # (first, last, text, count)
 
     def _flush(self):
@@ -100,6 +122,11 @@ class _Rounds:
             else:
                 self._flush()
                 self._plain = (self.n, self.n, text, count)
+
+    def stagger(self) -> bool:
+        """True on every other shaping round."""
+        self.shaped += 1
+        return self.shaped % 2 == 0
 
     def note(self, line: str):
         self._flush()
@@ -191,9 +218,9 @@ def gen_sphere(rng: random.Random) -> Sample:
         if op == "ring":
             R.add(f"{count} sc in magic ring", count)
         elif op == "inc":
-            R.add(_inc(prev, count - prev), count)
+            R.add(_inc(prev, count - prev, R.stagger()), count)
         elif op == "dec":
-            R.add(_dec(prev, prev - count), count)
+            R.add(_dec(prev, prev - count, R.stagger()), count)
         else:
             R.plain(count)
         prev = count
@@ -220,7 +247,7 @@ def gen_tube(rng: random.Random) -> Sample:
     n = s
     for _ in range(n_inc):
         before(R.n + 1)
-        R.add(_inc(n, s), n + s)
+        R.add(_inc(n, s, R.stagger()), n + s)
         n += s
     if blo:
         before(R.n + 1)
@@ -230,10 +257,10 @@ def gen_tube(rng: random.Random) -> Sample:
         R.plain(n)
     if top == "flare":
         before(R.n + 1)
-        R.add(_inc(n, s), n + s)
+        R.add(_inc(n, s, R.stagger()), n + s)
     elif top == "narrow":
         before(R.n + 1)
-        R.add(_dec(n, s), n - s)
+        R.add(_dec(n, s, R.stagger()), n - s)
     elif top == "slst":
         before(R.n + 1)
         R.add("sl st in each st around", n)
@@ -264,7 +291,7 @@ def gen_cone(rng: random.Random) -> Sample:
             before(R.n + 1)
             R.plain(n)
         before(R.n + 1)
-        R.add(_inc(n, d), n + d)
+        R.add(_inc(n, d, R.stagger()), n + d)
         n += d
     before(R.n + 1)
     R.plain(n, rng.randint(1, 3))
@@ -288,13 +315,7 @@ def gen_flat(rng: random.Random) -> Sample:
     n = s
     for _ in range(n_inc):
         before(R.n + 1)
-        k = n // s - 1
-        if st == "sc":
-            R.add(_inc(n, s), n + s)
-        elif k == 0:
-            R.add(f"2 hdc in each st around", n + s)
-        else:
-            R.add(f"({'hdc' if k == 1 else f'hdc {k}'}, 2 hdc in next st) x{s}", n + s)
+        R.add(_shape(n, s, "inc", R.stagger(), st), n + s)
         n += s
     for _ in range(extra):  # ruffle: increase in every stitch
         before(R.n + 1)

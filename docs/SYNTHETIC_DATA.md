@@ -27,7 +27,7 @@ python -m crochet_engine.synth --n 1000 --views 4 --out data/synth
 | `oval` | oval, basket | foundation chain length, increase rounds, BLO walls |
 | `rows` | square, rectangle | width, number of rows |
 
-Every family picks 1 to 3 colours from the engine's colour names and adds a single colour change or stripes.
+Increases and decreases are staggered: every other shaping round splits its first repeat between the start and the end of the round (`sc 2, inc, (sc 4, inc) x5, sc 2`), so they don't stack into corners. Every family picks 1 to 3 colours from the engine's colour names and adds a single colour change or stripes.
 
 ## Output
 
