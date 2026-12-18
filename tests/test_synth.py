@@ -38,9 +38,12 @@ def test_build_dataset_writes_images_and_index(tmp_path):
 def test_staggered_rounds_match_the_usual_technique():
     from crochet_engine.synth import _shape
     assert _shape(30, 6, "inc") == "(sc 4, inc) x6"
-    assert _shape(30, 6, "inc", stagger=True) == "sc 2, inc, (sc 4, inc) x5, sc 2"
-    assert _shape(36, 6, "dec", stagger=True) == "sc 2, dec, (sc 4, dec) x5, sc 2"
-    for n, d, op in [(24, 6, "inc"), (42, 6, "inc"), (16, 2, "inc"), (48, 6, "dec"), (18, 6, "dec")]:
+    assert _shape(30, 6, "inc", stagger=True) == "(sc 2, inc, sc 2) x6"
+    assert _shape(36, 6, "dec", stagger=True) == "(sc 2, dec, sc 2) x6"
+    assert _shape(12, 6, "inc", stagger=True) == "(inc, sc) x6"
+    assert _shape(18, 6, "inc", stagger=True) == "(sc, inc, sc) x6"
+    assert _shape(24, 6, "inc", stagger=True) == "(sc, inc, sc 2) x6"
+    for n, d, op in [(12, 6, "inc"), (18, 6, "inc"), (24, 6, "inc"), (42, 6, "inc"), (16, 2, "inc"), (48, 6, "dec"), (18, 6, "dec")]:
         for stagger in (False, True):
             end = n + d if op == "inc" else n - d
             text = f"Rnd 1: {n} sc in magic ring ({n})\nRnd 2: {_shape(n, d, op, stagger)} ({end})"

@@ -62,11 +62,10 @@ def _plain(st: str, k: int) -> str:
 def _shape(n: int, d: int, op: str, stagger: bool = False, st: str = "sc") -> str:
     """A round with d evenly spaced shaping stitches (op: 'inc' or 'dec').
 
-    With ``stagger`` the plain stitches of the first repeat are split between
-    the start and the end of the round ("sc 2, inc, (sc 4, inc) x5, sc 2"), so
-    the increases or decreases sit halfway between those of the round before.
-    Alternating plain and staggered rounds keeps circles round instead of
-    hexagonal (the usual "staggered increases" technique).
+    With ``stagger`` the shaping stitch moves to the middle of every repeat
+    ("(sc 2, inc, sc 2) x6"), so the increases or decreases sit halfway
+    between those of the round before. Alternating plain rounds with these
+    keeps circles round instead of hexagonal (the flat circle method).
     """
     used = 2 if op == "dec" else 1          # parent stitches one shaping stitch uses
     k = n // d - used                        # plain stitches in each repeat
@@ -75,11 +74,9 @@ def _shape(n: int, d: int, op: str, stagger: bool = False, st: str = "sc") -> st
         return f"{op} x{d}" if st == "sc" else (f"2 {st} in each st around" if op == "inc" else f"{sh} x{d}")
     if not stagger:
         return f"({_plain(st, k)}, {sh}) x{d}"
-    if k == 1:
-        return f"({sh}, {st}) x{d}"
     a, b = k // 2, k - k // 2
-    middle = f"{_plain(st, k)}, {sh}" if d == 2 else f"({_plain(st, k)}, {sh}) x{d - 1}"
-    return f"{_plain(st, a)}, {sh}, {middle}, {_plain(st, b)}"
+    parts = ([_plain(st, a)] if a else []) + [sh, _plain(st, b)]
+    return f"({', '.join(parts)}) x{d}"
 
 
 def _inc(n: int, d: int, stagger: bool = False) -> str:
