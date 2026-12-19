@@ -91,6 +91,8 @@ Suggested uses in the training pipeline:
 2. **Validation.** For a held-out (image, gold pattern) set, generate a pattern from the image and report `compare_models(gold, generated)` and `compare_to_image(generated, image)`.
 3. **RL / rejection sampling.** Use `evaluate(...)["reward"]` as the reward signal.
 
+`python -m crochet_engine.nearmiss` checks how well the reward tells a right pattern from a near miss (one round more or fewer, one increase round more or fewer, colours swapped). On 32 synthetic patterns and 130 near misses, the right pattern scores 0.071 higher against a render of it on average and wins 95% of the time; against the reference pattern the gap is 0.29.
+
 ## Scores
 
 | metric | what it measures |
@@ -98,11 +100,14 @@ Suggested uses in the training pipeline:
 | `silhouette_iou` | mean IoU of normalised silhouettes over 18 views (pattern vs pattern), or best view and in-plane rotation (vs image) |
 | `shape_3d` / `chamfer` | Chamfer distance between surface samples after centring, scaling to unit RMS radius and principal-axis alignment (all 48 axis flips and permutations tried) |
 | `proportions` | agreement of the sorted principal extents |
+| `structure` | round-by-round agreement of the stitch counts and the number of rounds (pattern vs pattern) |
 | `color` | pixel-aligned colour agreement in Lab space (lightness down-weighted to tolerate lighting) |
 | `palette` | order-free chroma histogram overlap (image mode) |
 | `size_ratio`, `stitch_count_ratio` | reported, not scored: scale is normalised away |
 
-For reference, on the examples: identical or reworded patterns score 1.0, ball vs egg about 0.58, ball vs scarf about 0.3. A render of the egg used as the "photo" scores about 0.97 against the egg pattern and at most 0.79 against the others.
+Silhouette IoU is raised to the 4th power before it is weighted, because near misses change the outline only a little (IoU about 0.98 for the right pattern against 0.95). Against an image, the search keeps the 4 best views and picks the one whose colours match best too, so a round shape isn't matched from the wrong side.
+
+For reference, on the examples: identical or reworded patterns score 1.0, ball vs egg about 0.38, ball vs scarf about 0.15. A render of the egg used as the "photo" scores about 0.95 against the egg pattern and at most 0.72 against the others.
 
 ## How the 3D shape is computed
 
@@ -134,4 +139,4 @@ Stitch sizes are in units of one sc width (sc 1.0 × 0.96, hdc 1.3, dc 1.9, tr 2
 python -m pytest -q      # parser variants, count checks, shape properties, renders, exports, metrics, CLI
 ```
 
-Layout: `notation.py` (stitch sizes, colours), `parser.py` (text → IR), `ir.py` (IR + JSON), `graph.py` (IR → stitch graph + diagnostics), `solver.py` (3D layout + relaxation), `mesh.py` (surface / yarn meshes), `render.py` (CPU rasteriser), `compare.py` (metrics, `evaluate`), `synth.py` (synthetic training data), `export.py` (OBJ/PLY/GLB/HTML/JSON), `cli.py`.
+Layout: `notation.py` (stitch sizes, colours), `parser.py` (text → IR), `ir.py` (IR + JSON), `graph.py` (IR → stitch graph + diagnostics), `solver.py` (3D layout + relaxation), `mesh.py` (surface / yarn meshes), `render.py` (CPU rasteriser), `compare.py` (metrics, `evaluate`), `synth.py` (synthetic training data), `nearmiss.py` (near-miss variants, reward-gap benchmark), `export.py` (OBJ/PLY/GLB/HTML/JSON), `cli.py`.

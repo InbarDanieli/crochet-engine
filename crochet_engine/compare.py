@@ -242,6 +242,11 @@ def _signed_perms():
     return out
 
 
+# Near misses (one round more or fewer, increases stopped a round early) change
+# the outline only a little: silhouette IoU 0.98 for the right pattern against
+# about 0.95.  Raising IoU to this power before weighting spreads those apart.
+SIL_SHARPNESS = 4
+
 DEFAULT_VIEWS = [(az, el) for el in (15, 55) for az in range(0, 360, 45)] + [(0, 89), (0, -89)]
 
 
@@ -302,20 +307,51 @@ def compare_models(a, b, views=None, size: int = 128, n_points: int = 1200) -> C
     eb = np.sort(np.ptp(Qb, axis=0))[::-1]
     prop = float(1.0 - np.abs(ea / ea[0] - eb / eb[0]).mean())
     size_ratio = float(sb / sa)
-    na_st = ma.report()["total_stitches"]
-    nb_st = mb.report()["total_stitches"]
-    score = 0.45 * sil + 0.3 * shape_3d + 0.1 * prop + 0.15 * col
+    rep_a, rep_b = ma.report(), mb.report()
+    na_st = rep_a["total_stitches"]
+    nb_st = rep_b["total_stitches"]
+    structure = structure_similarity(rep_a, rep_b)
+    score = 0.35 * sil ** SIL_SHARPNESS + 0.2 * shape_3d + 0.1 * prop + 0.15 * col + 0.2 * structure
     return ComparisonResult(score, {
         "silhouette_iou": sil, "shape_3d": shape_3d, "chamfer": chamfer, "proportions": prop,
-        "color": col, "size_ratio": size_ratio,
+        "color": col, "structure": structure, "size_ratio": size_ratio,
         "stitch_count_ratio": float(nb_st / na_st) if na_st else 0.0,
     }, {"per_view_iou": [round(x, 4) for x in ious],
         "errors_a": len(ma.graph.errors), "errors_b": len(mb.graph.errors)})
 
 
+def structure_similarity(rep_a: dict, rep_b: dict) -> float:
+    """How closely two patterns match round by round, in [0, 1].
+
+    Compares the number of rounds and the stitch count of every round, part by
+    part.  One round more or fewer, or one increase round missing, lowers it
+    clearly; rewording the same pattern leaves it at 1."""
+    pa, pb = rep_a["parts"], rep_b["parts"]
+    if not pa or not pb:
+        return 0.0
+    sims = []
+    for i in range(max(len(pa), len(pb))):
+        if i >= len(pa) or i >= len(pb):
+            sims.append(0.0)
+            continue
+        ca, cb = pa[i]["row_counts"], pb[i]["row_counts"]
+        rounds = float(np.exp(-abs(len(ca) - len(cb)) / 2.0))
+        n = max(len(ca), len(cb))
+        a = np.array(ca + [0] * (n - len(ca)), float)
+        b = np.array(cb + [0] * (n - len(cb)), float)
+        counts = float(np.exp(-np.mean(np.abs(a - b) / np.maximum(np.maximum(a, b), 1.0)) / 0.1))
+        sims.append(0.5 * rounds + 0.5 * counts)
+    return float(np.mean(sims))
+
+
 def vertex_normals_safe(V, F):
     from .mesh import vertex_normals
     return vertex_normals(V, F)
+
+
+def _view_dir(v):
+    az, el = np.radians(v[0]), np.radians(v[1])
+    return np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
 
 
 def _fibonacci_views(n: int):
@@ -331,7 +367,8 @@ def _fibonacci_views(n: int):
 
 def compare_to_image(model, image, mask: Optional[np.ndarray] = None, n_views: int = 48,
                      roll_step: float = 15.0, size: int = 128, style: str = "surface",
-                     return_visual: bool = False) -> ComparisonResult:
+                     return_visual: bool = False, n_candidates: int = 4,
+                     color_tolerance: float = 0.03) -> ComparisonResult:
     """Score how well a pattern's render matches a target image.
 
     image: path, PIL image or (H, W, 3) array.  mask: optional object mask for
@@ -350,37 +387,69 @@ def compare_to_image(model, image, mask: Optional[np.ndarray] = None, n_views: i
     radius = float(np.linalg.norm(mesh.vertices - center, axis=1).max())
     views = _fibonacci_views(n_views)
     rolls = np.arange(0, 360, roll_step)
-    best = (-1.0, None, 0.0)
-    for v in views:
+
+    def sil_iou_at(v, roll_list):
         r = render(mesh, v, size=size, supersample=1, center=center, radius=radius, silhouette_only=True)
         sil = Image.fromarray((r.alpha * 255).astype(np.uint8))
-        for roll in rolls:
+        out = []
+        for roll in roll_list:
             rm = np.asarray(sil.rotate(roll, resample=Image.BILINEAR, expand=True), float) / 255.0
             nm, _ = normalize_crop(rm, None, size=96)
-            s = iou(nm, tm)
-            if s > best[0]:
-                best = (s, v, float(roll))
-    sil_iou, view, roll = best
-    # refine around the best view
-    for daz, dele in product((-8, 0, 8), (-8, 0, 8)):
-        v = (view[0] + daz, float(np.clip(view[1] + dele, -89, 89)))
-        r = render(mesh, v, size=size, supersample=1, center=center, radius=radius, silhouette_only=True)
-        sil = Image.fromarray((r.alpha * 255).astype(np.uint8))
-        for dr in (-6, 0, 6):
-            rm = np.asarray(sil.rotate(roll + dr, resample=Image.BILINEAR, expand=True), float) / 255.0
-            nm, _ = normalize_crop(rm, None, size=96)
-            s = iou(nm, tm)
-            if s > sil_iou:
-                sil_iou, view, roll_best = s, v, roll + dr
-                roll = roll_best
-    rc = render(m.mesh(style), view, size=256, supersample=2, center=center, radius=radius)
-    rot_img = Image.fromarray(rc.image).rotate(roll, resample=Image.BILINEAR, expand=True, fillcolor=(255, 255, 255))
-    rot_a = np.asarray(Image.fromarray((rc.alpha * 255).astype(np.uint8)).rotate(roll, resample=Image.BILINEAR, expand=True), float) / 255.0
-    rm, ri = normalize_crop(rot_a, np.asarray(rot_img), size=96)
-    col = color_similarity(ri, rm, ti, tm)
-    pal = palette_similarity(ri, rm, ti, tm)
-    # aspect ratio of the bounding boxes (a coarse but robust proportion check)
-    score = 0.7 * sil_iou + 0.2 * col + 0.1 * pal
+            out.append((iou(nm, tm), float(roll)))
+        return out
+
+    # coarse search: keep the best roll of every view, then the best few views
+    coarse = []
+    for v in views:
+        s, roll = max(sil_iou_at(v, rolls))
+        coarse.append((s, v, roll))
+    coarse.sort(key=lambda c: -c[0])
+    candidates = []
+    for c in coarse:  # the best views, at least 30 degrees apart
+        d = [np.degrees(np.arccos(np.clip(np.dot(_view_dir(c[1]), _view_dir(o[1])), -1, 1))) for o in candidates]
+        if all(x > 30 for x in d):
+            candidates.append(c)
+        if len(candidates) == n_candidates:
+            break
+
+    # refine each candidate with shrinking steps (round shapes have several views
+    # with almost the same outline, so more than one is kept)
+    refined = []
+    for s0, view, roll in candidates:
+        best = (s0, view, roll)
+        for step_v, step_r in ((10, 8), (5, 4), (2.5, 2)):
+            for _ in range(3):  # climb at this step size while it helps
+                s_b, v_b, r_b = best
+                for daz, dele in product((-step_v, 0, step_v), (-step_v, 0, step_v)):
+                    v = (v_b[0] + daz, float(np.clip(v_b[1] + dele, -89, 89)))
+                    for s, roll in sil_iou_at(v, (r_b - step_r, r_b, r_b + step_r)):
+                        if s > best[0]:
+                            best = (s, v, roll)
+                if best[0] == s_b:
+                    break
+        refined.append(best)
+    refined.sort(key=lambda c: -c[0])
+
+    # among views whose outline fits almost as well as the best, pick the one
+    # whose colours match too: an outline alone can't tell the inside of a
+    # cup from the bottom of a ball
+    top_iou = refined[0][0]
+    color_mesh = m.mesh(style)
+    best_total, chosen = -1.0, None
+    for s, view, roll in refined:
+        if s < top_iou - color_tolerance:
+            continue
+        rc = render(color_mesh, view, size=192, supersample=1, center=center, radius=radius)
+        rot_img = Image.fromarray(rc.image).rotate(roll, resample=Image.BILINEAR, expand=True, fillcolor=(255, 255, 255))
+        rot_a = np.asarray(Image.fromarray((rc.alpha * 255).astype(np.uint8)).rotate(roll, resample=Image.BILINEAR, expand=True), float) / 255.0
+        rm_c, ri_c = normalize_crop(rot_a, np.asarray(rot_img), size=96)
+        c = color_similarity(ri_c, rm_c, ti, tm)
+        pl = palette_similarity(ri_c, rm_c, ti, tm)
+        total = 0.7 * s ** SIL_SHARPNESS + 0.2 * c + 0.1 * pl
+        if total > best_total:
+            best_total, chosen = total, (s, view, roll, c, pl, rm_c, ri_c)
+    sil_iou, view, roll, col, pal, rm, ri = chosen
+    score = 0.7 * sil_iou ** SIL_SHARPNESS + 0.2 * col + 0.1 * pal
     res = ComparisonResult(score, {"silhouette_iou": sil_iou, "color": col, "palette": pal},
                            {"best_view": [round(view[0], 1), round(view[1], 1)], "best_roll": round(roll, 1),
                             "pattern_errors": len(m.graph.errors)})
