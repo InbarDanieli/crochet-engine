@@ -87,7 +87,7 @@ result["reward"]                    # score × validity penalty (0 if it cannot 
 
 Suggested uses in the training pipeline:
 
-1. **Synthetic data.** Write or generate patterns, render each from many views and in both styles, and use the (image, pattern) pairs for supervised fine-tuning. `python -m crochet_engine.synth` does this; see [docs/SYNTHETIC_DATA.md](docs/SYNTHETIC_DATA.md). `model.render(view, ...)` and `export .json` (per-stitch 3D graph) give images, masks, depth and stitch-level labels.
+1. **Synthetic data.** Write or generate patterns, render each from many views and in both styles, and use the (image, pattern) pairs for supervised fine-tuning. `python -m crochet_engine.synth` does this, and `--near-misses` adds (right, nearly right) pattern pairs for preference training; see [docs/SYNTHETIC_DATA.md](docs/SYNTHETIC_DATA.md). `model.render(view, ...)` and `export .json` (per-stitch 3D graph) give images, masks, depth and stitch-level labels.
 2. **Validation.** For a held-out (image, gold pattern) set, generate a pattern from the image and report `compare_models(gold, generated)` and `compare_to_image(generated, image)`.
 3. **RL / rejection sampling.** Use `evaluate(...)["reward"]` as the reward signal.
 

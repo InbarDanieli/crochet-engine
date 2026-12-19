@@ -407,8 +407,13 @@ def _random_background(rng: random.Random) -> tuple[float, float, float]:
 
 def make_sample(index: int, seed: int, out: str, views: int = 4, size: int = 384,
                 styles: tuple[str, ...] = ("stitch", "yarn"),
-                families: Optional[list[str]] = None, max_tries: int = 5) -> dict:
-    """Generate, check and render sample `index`. Returns a result dict."""
+                families: Optional[list[str]] = None, near_misses: int = 0,
+                max_tries: int = 5) -> dict:
+    """Generate, check and render sample `index`. Returns a result dict.
+
+    With ``near_misses`` > 0, up to that many near-miss versions of the
+    pattern (one round more or fewer, one increase round fewer, colours
+    swapped) are written too, as wrong answers for preference training."""
     from .model import build_model
     rng = random.Random(seed * 1_000_003 + index)
     sid = f"{index:06d}"
@@ -443,6 +448,17 @@ def make_sample(index: int, seed: int, out: str, views: int = 4, size: int = 384
         if sample.shape == "bowl" and ir.get("name") == "Cone":
             ir["name"] = "Bowl"
         json.dump(ir, f, indent=1)
+    misses = []
+    if near_misses > 0:
+        from .nearmiss import near_miss_texts
+        found = near_miss_texts(sample.text)
+        random.Random(seed * 1_000_003 + index + 7_919).shuffle(found)
+        os.makedirs(os.path.join(out, "near_misses"), exist_ok=True)
+        for kind, text in found[:near_misses]:
+            rel = os.path.join("near_misses", f"{sid}_{kind.replace(' ', '_')}.txt")
+            with open(os.path.join(out, rel), "w") as f:
+                f.write(text + "\n")
+            misses.append({"kind": kind, "pattern_file": rel, "pattern": text})
     rows = []
     for v in range(views):
         view = _random_view(rng, sample.shape)
@@ -463,18 +479,24 @@ def make_sample(index: int, seed: int, out: str, views: int = 4, size: int = 384
             "dimensions": {k: round(x, 2) for k, x in dims.items()},
             "params": {k: x for k, x in sample.meta.items() if k != "family"},
             "pattern_sha1": hashlib.sha1(sample.text.encode()).hexdigest(),
+            "near_misses": [{"kind": x["kind"], "pattern_file": x["pattern_file"]} for x in misses],
         })
-    return {"id": sid, "ok": True, "rows": rows, "failures": failures, "shape": sample.shape}
+    return {"id": sid, "ok": True, "rows": rows, "failures": failures, "shape": sample.shape,
+            "misses": misses}
 
 
 def build_dataset(n: int, out: str, seed: int = 0, views: int = 4, size: int = 384,
                   styles: tuple[str, ...] = ("stitch", "yarn"), workers: int = 1,
                   families: Optional[list[str]] = None, dedupe: bool = True,
-                  progress: bool = True) -> dict:
-    """Write `n` samples to `out` and return stats."""
+                  progress: bool = True, near_misses: int = 0) -> dict:
+    """Write `n` samples to `out` and return stats.
+
+    With ``near_misses`` > 0 it also writes ``pairs.jsonl``: one line per image
+    and near miss, with the right pattern as ``chosen`` and the near miss as
+    ``rejected``, ready for preference training (DPO and the like)."""
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
-    args = [(i, seed, out, views, size, tuple(styles), families) for i in range(n)]
+    args = [(i, seed, out, views, size, tuple(styles), families, near_misses) for i in range(n)]
     if workers > 1:
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(workers) as ex:
@@ -487,7 +509,10 @@ def build_dataset(n: int, out: str, seed: int = 0, views: int = 4, size: int = 3
                 print(f"{k + 1}/{n}", file=sys.stderr)
     stats: dict = {"requested": n, "written": 0, "images": 0, "duplicates": 0, "gave_up": 0,
                    "rejected_attempts": 0, "shapes": {}, "rejections": []}
+    if near_misses > 0:
+        stats.update({"pairs": 0, "near_miss_kinds": {}, "without_near_misses": 0})
     seen = set()
+    pairs = open(os.path.join(out, "pairs.jsonl"), "w") if near_misses > 0 else None
     with open(os.path.join(out, "dataset.jsonl"), "w") as f:
         for r in results:
             stats["rejected_attempts"] += len(r["failures"])
@@ -506,6 +531,22 @@ def build_dataset(n: int, out: str, seed: int = 0, views: int = 4, size: int = 3
             stats["shapes"][r["shape"]] = stats["shapes"].get(r["shape"], 0) + 1
             for row in r["rows"]:
                 f.write(json.dumps(row) + "\n")
+            if pairs is None:
+                continue
+            if not r["misses"]:
+                stats["without_near_misses"] += 1
+            for miss in r["misses"]:
+                stats["near_miss_kinds"][miss["kind"]] = stats["near_miss_kinds"].get(miss["kind"], 0) + 1
+                for row in r["rows"]:
+                    pairs.write(json.dumps({
+                        "id": row["id"], "image": row["image"], "mask": row["mask"],
+                        "kind": miss["kind"],
+                        "chosen_file": row["pattern_file"], "rejected_file": miss["pattern_file"],
+                        "chosen": row["pattern"], "rejected": miss["pattern"],
+                    }) + "\n")
+                    stats["pairs"] += 1
+    if pairs is not None:
+        pairs.close()
     stats["rejections"] = stats["rejections"][:20]
     stats["seconds"] = round(time.time() - t0, 1)
     with open(os.path.join(out, "stats.json"), "w") as f:
@@ -527,6 +568,10 @@ def _remove_sample(out: str, r: dict):
         p = os.path.join(out, "patterns", f"{r['id']}.{ext}")
         if os.path.exists(p):
             os.remove(p)
+    for miss in r.get("misses", []):
+        p = os.path.join(out, miss["pattern_file"])
+        if os.path.exists(p):
+            os.remove(p)
 
 
 def main(argv=None) -> int:
@@ -540,6 +585,8 @@ def main(argv=None) -> int:
     ap.add_argument("--families", default="", help=f"comma list from {','.join(FAMILIES)}")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--no-dedupe", action="store_true")
+    ap.add_argument("--near-misses", type=int, default=0,
+                    help="near-miss patterns per sample, written to pairs.jsonl for preference training")
     a = ap.parse_args(argv)
     fams = [x.strip() for x in a.families.split(",") if x.strip()] or None
     for fam in fams or []:
@@ -547,7 +594,8 @@ def main(argv=None) -> int:
             ap.error(f"unknown family {fam!r}")
     stats = build_dataset(a.n, a.out, seed=a.seed, views=a.views, size=a.size,
                           styles=tuple(s.strip() for s in a.styles.split(",") if s.strip()),
-                          workers=a.workers, families=fams, dedupe=not a.no_dedupe)
+                          workers=a.workers, families=fams, dedupe=not a.no_dedupe,
+                          near_misses=a.near_misses)
     print(json.dumps({k: v for k, v in stats.items() if k != "rejections"}, indent=2))
     return 0
 
