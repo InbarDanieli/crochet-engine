@@ -17,6 +17,7 @@ import argparse
 import copy
 import json
 import random
+import re
 import sys
 import time
 from typing import Optional
@@ -129,6 +130,118 @@ def near_misses(pattern) -> list[tuple[str, object]]:
         if counts == base_counts and label != "colours swapped":
             continue
         out.append((label, p))
+    return out
+
+
+# ------------------------------------------------------- text form ----
+
+_ROW = re.compile(r"^(Rnds?|Rows?)\s+(\d+)(?:\s*-\s*(\d+))?(\s*\([A-Za-z]+\))?\s*:\s*(.*?)\s*(?:\((\d+)\))?\s*$")
+_COLORS = re.compile(r"^(Colou?rs?\s*:\s*)(.*)$", re.I)
+
+
+def _expand(text: str):
+    """Split a pattern into lines, with every row range written out."""
+    items = []
+    for line in text.splitlines():
+        m = _ROW.match(line.strip())
+        if not m:
+            items.append(("line", line))
+            continue
+        word, a, b, tag, body, _ = m.groups()
+        word = word.rstrip("s")
+        for _ in range(int(a), int(b or a) + 1):
+            items.append(("row", (word, tag or "", body)))
+    return items
+
+
+def _join(items, counts) -> str:
+    """Number the rows again, state the counts, and merge runs of the same row."""
+    out, k, i, ci = [], 1, 0, 0
+    while i < len(items):
+        kind, val = items[i]
+        if kind == "line":
+            out.append(val)
+            i += 1
+            continue
+        j = i
+        while (counts is not None and j + 1 < len(items) and items[j + 1] == items[i]
+               and counts[ci + j + 1 - i] == counts[ci]):
+            j += 1
+        word, tag, body = val
+        n = j - i + 1
+        label = f"{word} {k}" if n == 1 else f"{word}s {k}-{k + n - 1}"
+        out.append(f"{label}{tag}: {body}" + ("" if counts is None else f" ({counts[ci]})"))
+        k += n
+        ci += n
+        i = j + 1
+    return "\n".join(out)
+
+
+def _counts(text: str):
+    """Row counts of a one-part pattern, or None if it has problems."""
+    from .model import build_model
+    try:
+        m = build_model(text)
+    except Exception:  # noqa: BLE001
+        return None
+    if m.graph.errors or m.graph.warnings or len(m.report()["parts"]) != 1:
+        return None
+    counts = m.report()["parts"][0]["row_counts"]
+    n_rows = sum(k == "row" for k, _ in _expand(text))
+    # a starting chain ("Ch 21.") is a row for the engine but has no row label
+    return counts[len(counts) - n_rows:] if len(counts) - n_rows in (0, 1) else None
+
+
+def near_miss_texts(text: str) -> list[tuple[str, str]]:
+    """Near misses of a one-part written pattern, as written patterns.
+
+    Each comes back numbered and with the stitch count of every round stated,
+    in the same style as the original, so it can be used as the wrong answer
+    in a training pair.  Variants that the engine flags with any error or
+    warning are left out."""
+    base = _counts(text)
+    if base is None:
+        return []
+    items = _expand(text)
+    rows = [i for i, (k, _) in enumerate(items) if k == "row"]
+
+    out = []
+
+    def add(label, new_items):
+        draft = _join(new_items, None)
+        counts = _counts(draft)
+        if counts is None or (counts == base and label != "colours swapped"):
+            return
+        final = _join(new_items, counts)
+        if _counts(final) == counts:
+            out.append((label, final))
+
+    unit = "row" if items[rows[0]][1][0].lower() == "row" else "round"
+    plains = [r for r in range(1, len(base)) if base[r] == base[r - 1] and items[rows[r]][1][1] == ""]
+    if plains:
+        r = plains[len(plains) // 2]
+        i = rows[r]
+        add(f"one {unit} more", items[:i + 1] + [items[i]] + items[i + 1:])
+        add(f"one {unit} fewer", items[:i] + items[i + 1:])
+    incs = [r for r in range(1, len(base)) if base[r] > base[r - 1]]
+    if len(incs) >= 2:
+        i = rows[incs[-1]]
+        add(f"one increase {unit} fewer", items[:i] + items[i + 1:])
+    decs = [r for r in range(1, len(base)) if base[r] < base[r - 1]]
+    if len(decs) >= 2:
+        i = rows[decs[0]]
+        add(f"one decrease {unit} fewer", items[:i] + items[i + 1:])
+    for i, (k, v) in enumerate(items):
+        if k == "line" and _COLORS.match(v.strip()):
+            head, body = _COLORS.match(v.strip()).groups()
+            parts = [x.strip() for x in body.split(",")]
+            pairs = [x.split("=", 1) for x in parts]
+            if len(pairs) >= 2 and all(len(x) == 2 for x in pairs):
+                names = [x[1].strip() for x in pairs]
+                names = names[1:] + names[:1]
+                swapped = head + ", ".join(f"{x[0].strip()} = {n}" for x, n in zip(pairs, names))
+                add("colours swapped", items[:i] + [("line", swapped)] + items[i + 1:])
+            break
     return out
 
 
